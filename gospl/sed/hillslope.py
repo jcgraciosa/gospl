@@ -94,6 +94,8 @@ class hillSLP(object):
         self._ksp_hill_lin = None
         self._hill_seaID = None
         self._hill_pc_ready = False
+        # dt the cached operator was built with: `Model.advance` may change it
+        self._hillDt = None
 
         # Channel cells excluded from the hillslope diffusion (`channelQ`,
         # see `_channelDiffusion`): the mask the cached operator was built
@@ -230,8 +232,10 @@ class hillSLP(object):
             # local but _buildDiffMat + PCSetUp are collective, so reduce the
             # "coastline moved" test across ranks or the solve deadlocks at np>1.
             chan = self._channelMask()
-            rebuild = self._hillMat is None or not np.array_equal(
-                self.seaID, self._hill_seaID
+            rebuild = (
+                self._hillMat is None
+                or self._hillDt != self.dt
+                or not np.array_equal(self.seaID, self._hill_seaID)
             )
             if chan is not None:
                 # the channel mask changes as the drainage evolves: same
@@ -248,6 +252,7 @@ class hillSLP(object):
                 )
                 self._hill_seaID = self.seaID.copy()
                 self._hill_chan = None if chan is None else chan.copy()
+                self._hillDt = self.dt
                 self._hill_pc_ready = False
             if self._ksp_hill_lin is None:
                 self._ksp_hill_lin = self._makeDiffusionKSP("hilllin_")
@@ -1380,6 +1385,9 @@ class hillSLP(object):
         # Cached TS (rosw IMEX) shared across all _diffuseImplicit callers.
         if self._ts_marine is None:
             ts = petsc4py.PETSc.TS().create(comm=petsc4py.PETSc.COMM_WORLD)
+            # Own prefix (inherited by its SNES/KSP/PC) so global ts_/snes_/
+            # ksp_/pc_ options meant for a host PETSc code (uw3) are not read.
+            ts.setOptionsPrefix("gospl_marine_")
             ts.setType("rosw")
             ts.setIFunction(self._evalFunctionMardDiff, self.tmp1)
             ts.setIJacobian(self._evalJacobianMardDiff, self.mat)

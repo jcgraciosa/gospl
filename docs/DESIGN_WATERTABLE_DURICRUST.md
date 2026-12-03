@@ -137,7 +137,7 @@ groundwater sets the armoring state that erosion then reads.
      mild, well-posed fixed point (2–4 outer passes typical). The "re-solve?" decision
      is **reduced across ranks** (`allreduce(any_new_seep, MPI.LOR)`) before it gates
      the collective re-solve (`AGENTS.md` #1 deadlock rule).
-   - Cached `gw_`-prefixed KSP (`_makeGWKSP`: **fgmres + hypre BoomerAMG**); operator
+   - Cached `gospl_gw_`-prefixed KSP (`_makeGWKSP`: **fgmres + hypre BoomerAMG**); operator
      rebuilt per step (T varies), KSP object reused. AMG is **required**: block-Jacobi/ILU
      stalls (`DIVERGED_ITS`) on this stiff 2-D elliptic operator and returns a garbage
      iterate that drifts the water table up to the surface (same reason the flexure
@@ -638,9 +638,9 @@ partition-safe; the design adds no new collective-gating hazards.
   exchange, `lgmap`, and owned-rows-only assembly (`self.glIDs`) as the hillslope/marine
   diffusion operators — one of the three *safe* assembly patterns in `AGENTS.md` §"#2
   partition-dependence" (additive FV-Laplacian, `ADD_VALUES`). Partition-exact head to
-  KSP tolerance; the cached `gw_` KSP uses **fgmres + hypre BoomerAMG** (algebraic
+  KSP tolerance; the cached `gospl_gw_` KSP uses **fgmres + hypre BoomerAMG** (algebraic
   multigrid — the stiff elliptic operator needs it; block-Jacobi/ILU does not converge),
-  env-overridable via the `gw_` prefix.
+  env-overridable via the `gospl_gw_` prefix.
 - **Seepage Dirichlet set is partition-invariant.** It is derived from the drainage
   network (rivers/lakes) + `seaID` + `outletIDs`, all built from the partition-invariant
   `locIDs`-keyed drainage arrays (the mechanism-#2 fixes). Applied by `zeroRows`

@@ -274,7 +274,9 @@ class soilSPL(object):
             pc = ksp.getPC()
             pc.setType(self.soil_pc)
             if self.soil_pc == "hypre":
-                opts["pc_hypre_type"] = "boomeramg"
+                # Under the PC's own prefix (soilspl[fb]_npc_): a global
+                # `pc_hypre_type` would leak into a host PETSc code (uw3).
+                opts[(pc.getOptionsPrefix() or "") + "pc_hypre_type"] = "boomeramg"
                 pc.setFromOptions()
             ksp.setTolerances(rtol=1.0e-6)
         else:
@@ -299,7 +301,7 @@ class soilSPL(object):
         adaptive sub-stepper as well as once for the full step.
         """
         dh = (self.hOldArray[:, None] - self.hOldArray[self.rcvIDi]).max(axis=1)
-        elimiter = np.divide(dh, dh + 1.0e-2, out=np.zeros_like(dh),
+        elimiter = np.divide(dh, dh + self.splLimiter, out=np.zeros_like(dh),
                              where=dh != 0)
         if self.sedfacVal is not None:
             self.Kbr = self.K * surfK * self.sedfacVal * (self.rainVal ** self.coeffd)
@@ -923,6 +925,9 @@ class soilSPL(object):
         # Time stepping definition (cached across timesteps)
         if self._ts_soil is None:
             ts = petsc4py.PETSc.TS().create(comm=petsc4py.PETSc.COMM_WORLD)
+            # Own prefix (inherited by its SNES/KSP/PC) so global ts_/snes_/
+            # ksp_/pc_ options meant for a host PETSc code (uw3) are not read.
+            ts.setOptionsPrefix("gospl_soil_")
             # arkimex: IMEX Runge-Kutta schemes | rosw: Rosenbrock W-schemes
             ts.setType("rosw")
             ts.setIFunction(self._evalFunctionSoil, self.tmp1)

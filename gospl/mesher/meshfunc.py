@@ -25,7 +25,8 @@ def unique_rows(a):
     )
     a_unique, inv, cts = np.unique(b, return_inverse=True, return_counts=True)
     a_unique = a_unique.view(a.dtype).reshape(-1, a.shape[1])
-    return a_unique, inv, cts
+    # NumPy 2 shapes the inverse like `b`, i.e. (n, 1); keep the 1-D NumPy 1 shape.
+    return a_unique, inv.ravel(), cts
 
 
 def cpt_tri_areas_and_ce_ratios(ei_dot_ej):

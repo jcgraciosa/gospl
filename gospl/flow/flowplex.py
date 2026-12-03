@@ -248,6 +248,8 @@ class FAMesh(object):
         matrix.setType("aij")
         matrix.setSizes(self.sizes)
         matrix.setLGMap(self.lgmap_row, self.lgmap_col)
+        # Keep a host PETSc code's global -mat_type/-mat_view off goSPL matrices.
+        matrix.setOptionsPrefix("gospl_")
         matrix.setFromOptions()
         matrix.setPreallocationNNZ(nnz)
 

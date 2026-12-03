@@ -53,6 +53,9 @@ class Tectonics(object):
         # event or when dt changes).
         self._stratVel = None
         self._stratAdv = None
+        # Rates imposed by the calling program (`setTectonics`): when True the
+        # YAML tectonic events are no longer read.
+        self.tecHost = False
 
         self.fiso = self.hGlobal.duplicate()
 
@@ -98,6 +101,11 @@ class Tectonics(object):
 
             Yet using a fixed mesh has one main advantage: the mesh and Finite Volume discretisation do not have to be rebuilt each time the mesh is advected.
         """
+
+        if self.tecHost:
+            if self.hdisp is not None:
+                self._varAdvector()
+            return
 
         if self.tecdata is None:
             return
@@ -159,28 +167,7 @@ class Tectonics(object):
                             self._remapCur = first
                 else:
                     # Get the velocity from the input file.
-                    nodeVel = np.zeros((self.lpoints, 3))
-                    if self.cyclicBC:
-                        # Cyclic 2D model: the mesh is a cylinder. The user keeps
-                        # supplying the displacement in the flat (vx, vy) frame
-                        # (as for a planar model); map it onto the cylinder
-                        # tangent so the periodic-axis component advects AROUND
-                        # the seam instead of pushing radially through it.
-                        nodeVel = self._cylinderVelocity(self.hdisp)
-                    elif self.flatModel:
-                        # Planar 2D model: the displacement lives in the (x, y)
-                        # plane (the z component is zero).
-                        nodeVel[:, :2] = self.hdisp[:, :2]
-                    else:
-                        nodeVel = self.hdisp.copy()
-                    # Store velocity on voronoi edges and dot product based on
-                    # vecocity vector and face normals. The face velocities just
-                    # changed, so the cached advection operator must be rebuilt.
-                    getfacevelocity(self.lpoints, nodeVel)
-                    self._advRebuild = True
-                    # The stratigraphy moves with the same node velocity.
-                    self._stratVel = nodeVel.copy()
-                    self._stratAdv = None
+                    self._setNodeVelocity()
                 del hfull
             else:
                 self.hdisp = None
@@ -240,6 +227,125 @@ class Tectonics(object):
         out[:, b] = rad * np.sin(ang)
         out[:, ax] += vax * t
         return out
+
+    def _setNodeVelocity(self):
+        """
+        Node and face velocities of the Eulerian advection schemes from
+        ``self.hdisp`` (local vertices, ghosts included).
+        """
+
+        nodeVel = np.zeros((self.lpoints, 3))
+        if self.cyclicBC:
+            # Cyclic 2D model: the mesh is a cylinder. The user keeps
+            # supplying the displacement in the flat (vx, vy) frame
+            # (as for a planar model); map it onto the cylinder
+            # tangent so the periodic-axis component advects AROUND
+            # the seam instead of pushing radially through it.
+            nodeVel = self._cylinderVelocity(self.hdisp)
+        elif self.flatModel:
+            # Planar 2D model: the displacement lives in the (x, y)
+            # plane (the z component is zero).
+            nodeVel[:, :2] = self.hdisp[:, :2]
+        else:
+            nodeVel = self.hdisp.copy()
+        # Store velocity on voronoi edges and dot product based on
+        # vecocity vector and face normals. The face velocities just
+        # changed, so the cached advection operator must be rebuilt.
+        getfacevelocity(self.lpoints, nodeVel)
+        self._advRebuild = True
+        # The stratigraphy moves with the same node velocity.
+        self._stratVel = nodeVel.copy()
+        self._stratAdv = None
+
+        return
+
+    def _ownedToLocal(self, values):
+        """
+        Owned vertex values (global Vec order, ``lcoords[glIDs]``) to every
+        local vertex, ghosts included (collective).
+
+        Scratch Vecs: ``self.tmp1``, ``self.tmpL`` (zeroed on exit).
+        """
+
+        self.tmp1.setArray(values)
+        self.dm.globalToLocal(self.tmp1, self.tmpL)
+        local = self.tmpL.getArray().copy()
+        self.tmp1.set(0.0)
+        self.tmpL.set(0.0)
+
+        return local
+
+    def setTectonics(self, uplift=None, velocity=None):
+        """
+        Imposes the tectonic rates from the calling program (e.g. a coupled
+        geodynamic model) in place of the YAML `tectonics` events.
+
+        From the first call on, `getTectonics` no longer reads the YAML
+        events: every following step uplifts the surface by ``uplift * dt``
+        and advects it with ``velocity``, until the next call. Collective:
+        every rank passes an array (possibly empty) or every rank None.
+
+        :arg uplift: vertical rate (m/yr) at the owned vertices (global Vec
+            order, i.e. ``lcoords[glIDs]``), or None for no uplift
+        :arg velocity: horizontal velocity (m/yr) at the owned vertices,
+            shape (n, 3): (vx, vy, 0) on a flat mesh (flat frame on a cyclic
+            one), tangent to the sphere on a global mesh; or None for no
+            horizontal motion. It needs an Eulerian scheme
+            (`domain: advect: upwind / iioe1 / iioe2`).
+        """
+
+        if velocity is not None and self.advscheme == 0:
+            raise ValueError(
+                "setTectonics: a velocity needs an Eulerian advection scheme "
+                "(domain: advect: upwind, iioe1 or iioe2), not 'interp'."
+            )
+
+        self.tecHost = True
+        self.plateStep = False
+        self.paleoZ = None
+        if uplift is None:
+            self.upsub = None
+        else:
+            self.upsub = self._ownedToLocal(np.asarray(uplift, dtype=np.float64))
+
+        if velocity is None:
+            self.hdisp = None
+        else:
+            velocity = np.asarray(velocity, dtype=np.float64).reshape(-1, 3)
+            self.hdisp = np.column_stack(
+                [self._ownedToLocal(np.ascontiguousarray(velocity[:, k])) for k in range(3)]
+            )
+            self._setNodeVelocity()
+
+        return
+
+    def advect(self, dt=None):
+        """
+        Advects the surface fields (elevation, cumulative erosion/deposition,
+        flexure, soil, stratigraphy) now, over ``dt``, with the current
+        horizontal velocity (`setTectonics` or the YAML event). A no-op when
+        there is none. Collective.
+
+        :arg dt: advection interval (yr); ``None`` for the model time step
+        """
+
+        if self.hdisp is None:
+            return
+        if self.advscheme == 0:
+            raise ValueError(
+                "advect: on-demand advection needs an Eulerian scheme "
+                "(domain: advect: upwind, iioe1 or iioe2), not 'interp'."
+            )
+
+        stepDt = self.dt
+        if dt is not None:
+            self.dt = dt
+        try:
+            self._varAdvector()
+        finally:
+            self.dt = stepDt
+
+        return
 
     def _cylinderVelocity(self, hdisp):
         """
@@ -501,7 +607,7 @@ class Tectonics(object):
                 lCoeffs = advecupwind(self.lpoints, self.dt)
                 self._advMatLeft = self._buildAdvecMat(False, lCoeffs)
             if self._advKSP is None:
-                self._advKSP = self._makeDiffusionKSP("advect_")
+                self._advKSP = self._makeDiffusionKSP("gospl_advect_")
             self._advKSP.setOperators(self._advMatLeft, self._advMatLeft)
             self._advDt = self.dt
             self._advRebuild = False

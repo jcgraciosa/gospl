@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "mesonpy"
 requires = [
-    "numpy",
+    "numpy>=2.0",
     "pip",
     "meson-python>=0.15.0",
     "setuptools>=61.0",
@@ -44,7 +44,7 @@ keywords = [
             "science",
         ]
 dependencies = [
-    "numpy>=1.16.0",
+    "numpy>=2.0",
     "petsc4py",
     "scipy",
     "numpy-indexed",

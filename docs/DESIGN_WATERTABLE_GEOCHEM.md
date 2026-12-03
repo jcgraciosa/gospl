@@ -81,14 +81,14 @@ water volume), the steady reactive-transport balance is
   arid interiors. Both are left with a **~zero transport diagonal** by a
   `max(0, −div q)` sink alone, so the concentration (and with it the ocean/marine
   flux) spikes; the `R` term floors the diagonal at ~`R`. Solved with a cached
-  `gw_solute_` KSP: a **direct LU factorisation** (MUMPS in parallel). The
+  `gospl_gw_solute_` KSP: a **direct LU factorisation** (MUMPS in parallel). The
   operator is an M-matrix but only *weakly* diagonally dominant at poorly-drained
   nodes, where a Krylov + block-Jacobi solve stalls for the strongest
   (high-weatherability) tracer and returns a non-converged iterate ~10× too large
   that silently breaks the per-step mass balance; a direct solve is exact — robust
   to the conditioning and conservative to round-off, and the per-species
   factorisation is reused across the provenance right-hand sides. Env-overridable
-  via the `gw_solute_` prefix (e.g. request an iterative solver for meshes too
+  via the `gospl_gw_solute_` prefix (e.g. request an iterative solver for meshes too
   large to factorise).
 - **Dissolution `D`** — the solute source (mass/vol/yr): the chemical-weathering
   rate driving material into solution, from the Level-A driver

@@ -123,7 +123,7 @@ Created lazily on first use, stored as `self._X`, reused for the whole run (avoi
 | `flow/flowplex.py` | `_solve_KSP` | `_ksp_main` | KSP `fgmres`+`bjacobi` (`flowacc_`); fatal solve full budget, cascade capped |
 | `flow/flowplex.py` | `_solveIDAExact` | `_ksp_exact` | KSP `fgmres`+`bjacobi`/exact `lu` (`flowaccx_`); routing-solve rescue, sticky |
 | `flow/flowplex.py` | `_solve_KSP2` | `_ksp_fallback` | KSP `richardson`+`none` bounded fallback (`flowaccfb_`) |
-| `flow/gwplex.py` | `_solveHead` | `_ksp_gw` | KSP `fgmres`+hypre BoomerAMG (`gw_`); AMG is required |
+| `flow/gwplex.py` | `_solveHead` | `_ksp_gw` | KSP `fgmres`+hypre BoomerAMG (`gospl_gw_`); AMG is required |
 | `eroder/nlSPL.py` | `_solveNL_ed` | `_snes_ed` (+`_fb`) | SNES `qn`, `ngmres` fallback |
 | `eroder/nlSPL.py` | `_solveNL` | `_snes_nl` | SNES nrichardson + analytic Jacobian |
 | `eroder/soilSPL.py` | `_solveSoil` | `_snes_soil` (+`_fb`) | SNES `qn`, `ngmres` fallback, adaptive sub-stepping |
@@ -277,6 +277,7 @@ All sentinels and threshold values are defined in `gospl/tools/constants.py` and
 | `ICE_COVER_MIN` | `1.0e-2` (1 cm) | Ice thickness above which a land cell is treated as ice-covered for the subaerial soil gate (`soilSPL._iceFrozenMask`): pedogenic soil production is suppressed and the regolith is held **frozen inert** (preserved, NOT zeroed — unlike the subaqueous marine/lake case). Matches the ice-presence threshold used inline in `flow/iceplex.py` (`_glacialMeltwater`/`_routeTill`), which is a **distinct role** (kept inline there with a `# TODO-REFACTOR` note). See `DESIGN_SOIL_REGOLITH.md` §3. |
 | `ICE_DISCHARGE_REL_FLOOR` | `1.0e-6` | Fraction of the maximum smoothed ice discharge below which `_iceFlowMFD` sets the discharge to zero before the Bahr thickness `H ∝ Q^0.3`. The implicit smoothing leaves an unresolved tail on every cell (below ~100× the solve's `rtol` of 1e-8); `Q^0.3` turned it into a thin ice fringe set by solver noise, so by the partition. Removes only cells with zero routed discharge (0.7% of ice volume on glacial_erosion). |
 | `FILL_LEVEL_TOL` | `1.0e-9` (1 nm) | Distance (m) within which a cell is AT a depression-filled surface (`lFill`, `waterFilled`): routing reads `lFill` there (`FAMesh._routingSurface`), an overflow pass does not treat it as under water and the end of `flowAccumulation` counts it in the lake. The fill leaves 1-ulp noise between the surfaces, and that noise depends on the partition: a pit's spill node kept or lost its whole discharge on it (2026-11-24). |
+| `SPL_LIMITER_SCALE` | `1.0e-2` (1 cm) | Default of `spl: limiter` (`self.splLimiter`): the stream-power incision towards a receiver is scaled by `dh/(dh + limiter)`, `dh` the drop to it (`SPL._eroMats`, `nlSPL`, `soilSPL`), so that erosion does not cut flats. An elevation scale: a host with non-metre elevations sets its own (UW3_COUPLING.md). |
 
 **Same value, different role — DO NOT replace these with the listed constants:**
 - `1.0e-8` at `sed/stratplex.py:219` (thickness numerical-noise floor).

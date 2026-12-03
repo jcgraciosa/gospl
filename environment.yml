@@ -2,15 +2,18 @@ name: gospl
 channels:
   - conda-forge
 dependencies:
-  - python>=3.11,<3.13
+  - python>=3.12,<3.13
   - meson-python>=0.15.0
   - setuptools>=61.0
   - pkg-config
-  - numpy
-  - petsc>=3.21,<3.22
-  - petsc4py>=3.21,<3.22
-  - openmpi>=4.0,<5.0
-  - mpi4py>=4.0
+  # uw3-compat: match underworld3's env. The old openmpi<5 pin is what held
+  # conda-forge at petsc4py 3.21 / numpy<2. For MPICH (uw3 on Linux) swap
+  # openmpi for mpich and the h5py/hdf5 builds below for mpi_mpich*.
+  - numpy>=2,<2.5
+  - petsc>=3.25,<3.26
+  - petsc4py>=3.25,<3.26
+  - openmpi>=5.0,<6
+  - mpi4py>=4.0,<5
   - scipy
   - matplotlib
   - numpy-indexed

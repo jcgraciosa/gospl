@@ -6,6 +6,8 @@ import pandas as pd
 
 from operator import itemgetter
 
+from gospl.tools.constants import SPL_LIMITER_SCALE
+
 if "READTHEDOCS" not in os.environ:
     from ruamel.yaml import YAML
     from scipy.interpolate import interp1d
@@ -520,6 +522,10 @@ class ReadYaml(object):
             self.snes_atol = float(splDict.get("atol", 1.0e-6))
             self.nlspl_solver = str(splDict.get("solver", "qn"))
             self.nlspl_pc = str(splDict.get("pcType", "hypre"))
+            # elevation scale of the flat limiter (SPL._eroMats)
+            self.splLimiter = float(splDict.get("limiter", SPL_LIMITER_SCALE))
+            if self.splLimiter <= 0.0:
+                raise ValueError("spl: limiter must be > 0 (an elevation scale).")
         except KeyError:
             self.K = 1.0e-12
             self.coeffd = 0.0
@@ -531,6 +537,7 @@ class ReadYaml(object):
             self.snes_atol = 1.0e-6
             self.nlspl_solver = "qn"
             self.nlspl_pc = "hypre"
+            self.splLimiter = SPL_LIMITER_SCALE
 
         return
 

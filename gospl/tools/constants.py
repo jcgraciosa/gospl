@@ -158,3 +158,11 @@ ICE_DISCHARGE_REL_FLOOR = 1.0e-6
 # on a 1-ulp coin flip that differed with the rank count (2026-11-24).
 FILL_LEVEL_TOL = 1.0e-9
 
+
+# Default elevation scale (m) of the stream-power flat limiter: the incision
+# towards a receiver is scaled by dh / (dh + scale), dh the drop to it, so that
+# erosion does not cut flats. Read from `spl: limiter` (inputparser._readSPL)
+# into `self.splLimiter`, used by SPL._eroMats, nlSPL and soilSPL. A host whose
+# elevations are not in metres (e.g. a non-dimensional coupled model) sets it
+# to its own scale. See AGENTS.md > Magic numbers.
+SPL_LIMITER_SCALE = 1.0e-2

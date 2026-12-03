@@ -6,6 +6,10 @@
    conda-build resolves this jinja at build time; the literal below is
    the only line that needs updating per release. #}
 {% set version = "2026.7.14" %}
+{# uw3-compat: MPI flavour as a variant (`conda build conda/ -m` with mpi: mpich)
+   so goSPL can share an env with underworld3 (OpenMPI 5 on macOS, MPICH on
+   Linux). petsc >=3.25 on conda-forge already implies openmpi >=5. #}
+{% set mpi = mpi or 'openmpi' %}
 
 package:
   name: {{ name|lower }}
@@ -33,25 +37,25 @@ requirements:
     - meson-python >=0.15.0
     - setuptools >=61.0
     - cython
-    - numpy
-    - openmpi >=4.0,<5.0
-    - mpi4py >=4.0
-    - petsc >=3.21,<3.22
-    - petsc4py >=3.21,<3.22
+    - numpy >=2,<2.5
+    - {{ mpi }}
+    - mpi4py >=4.0,<5
+    - petsc >=3.25,<3.26
+    - petsc4py >=3.25,<3.26
   run:
     - python
-    - {{ pin_compatible('numpy') }}
+    - numpy >=2,<2.5
     - scipy
     - numpy-indexed
     - pandas
-    - h5py * mpi_openmpi*
-    - hdf5 * mpi_openmpi*
+    - h5py * mpi_{{ mpi }}_*
+    - hdf5 * mpi_{{ mpi }}_*
     - vtk-base
     - ruamel.yaml
-    - openmpi >=4.0,<5.0
-    - mpi4py >=4.0
-    - petsc >=3.21,<3.22
-    - petsc4py >=3.21,<3.22
+    - {{ mpi }}
+    - mpi4py >=4.0,<5
+    - petsc >=3.25,<3.26
+    - petsc4py >=3.25,<3.26
     - pyshtools
 
 test:

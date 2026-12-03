@@ -374,7 +374,7 @@ class UnstMesh(object):
         origSect = self.dm.createSection(1, [1, 0, 0])
         origSect.setFieldName(0, "points")
         origSect.setUp()
-        self.dm.setDefaultSection(origSect)
+        self.dm.setLocalSection(origSect)
         # Two vertex fields carried through the distribution: the input-mesh
         # index and the input elevation. On the serial DMPlex (rank 0 only)
         # vertex k of the section IS input vertex k (createFromCellList keeps
@@ -399,11 +399,14 @@ class UnstMesh(object):
         if MPIsize > 1:
             partitioner = self.dm.getPartitioner()
             partitioner.setType(partitioner.Type.PARMETIS)
+            # A host's global -petscpartitioner_type (uw3 meshes read it) must
+            # not override ParMETIS here; tune via -gospl_petscpartitioner_*.
+            partitioner.setOptionsPrefix("gospl_")
             partitioner.setFromOptions()
             sf = self.dm.distribute(overlap=self.overlap)
             newSect, newVec = self.dm.distributeField(sf, origSect, origVec)
             zSect, newZ = self.dm.distributeField(sf, origSect, zVec)
-            self.dm.setDefaultSection(newSect)
+            self.dm.setLocalSection(newSect)
             lids = newVec.getArray().copy()
             lz = newZ.getArray().copy()
             newSect.destroy()

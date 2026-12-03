@@ -750,8 +750,8 @@ class GridProcess(object):
             ksp.getPC().setType("bjacobi")
             ksp.setTolerances(rtol=1.0e-8)
             ksp.setInitialGuessNonzero(True)
-            ksp.setOptionsPrefix("oro_")
-            petsc4py.PETSc.Options()["oro_sub_pc_factor_shift_type"] = "nonzero"
+            ksp.setOptionsPrefix("gospl_oro_")
+            petsc4py.PETSc.Options()["gospl_oro_sub_pc_factor_shift_type"] = "nonzero"
             ksp.setFromOptions()
             self._oroKSP = ksp
 

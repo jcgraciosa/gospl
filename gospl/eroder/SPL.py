@@ -81,7 +81,7 @@ class SPL(object):
 
             # Define erosion limiter to prevent formation of flat
             dh = hOldArray - hOldArray[self.rcvIDi[:, k]]
-            limiter = np.divide(dh, dh + 1.0e-2, out=np.zeros_like(dh), where=dh != 0)
+            limiter = np.divide(dh, dh + self.splLimiter, out=np.zeros_like(dh), where=dh != 0)
 
             # Bedrock erosion processes SPL computation (maximum bedrock incision)
             data = np.divide(

@@ -348,14 +348,14 @@ class GWMesh(object):
         on it (it stalls at ``DIVERGED_ITS`` and returns a garbage iterate that
         drifts to the surface) — an elliptic solve needs a multigrid PC. Same
         rationale as the flexure biharmonic wanting a strong solver. Options
-        prefix ``gw_`` scopes any override (env ``-gw_pc_type ...``).
+        prefix ``gospl_gw_`` scopes any override (env ``-gospl_gw_pc_type ...``).
         """
         ksp = petsc4py.PETSc.KSP().create(petsc4py.PETSc.COMM_WORLD)
         ksp.setType("fgmres")
         ksp.getPC().setType("hypre")
         ksp.setTolerances(rtol=1.0e-10, max_it=500)
         ksp.setInitialGuessNonzero(True)
-        ksp.setOptionsPrefix("gw_")
+        ksp.setOptionsPrefix("gospl_gw_")
         ksp.setFromOptions()
         return ksp
 
@@ -1026,7 +1026,7 @@ class GWMesh(object):
     def _makeSoluteKSP(self):
         """
         Cached KSP for the solute-transport solve: a **direct LU factorisation**
-        (``preonly`` + ``lu``; MUMPS in parallel), ``gw_solute_`` prefix.
+        (``preonly`` + ``lu``; MUMPS in parallel), ``gospl_gw_solute_`` prefix.
 
         The upwind advection operator is a non-symmetric M-matrix, but its
         diagonal is only weakly dominant: at a flat, poorly-drained *saturated*
@@ -1040,7 +1040,7 @@ class GWMesh(object):
         conditioning and conservative to round-off; the operator is the same size
         / sparsity as the flexure biharmonic that already uses this path, and the
         per-species factorisation is reused across the provenance right-hand
-        sides. Env-overridable via the ``gw_solute_`` prefix (e.g. request an
+        sides. Env-overridable via the ``gospl_gw_solute_`` prefix (e.g. request an
         iterative solver for meshes too large to factorise).
         """
         ksp = petsc4py.PETSc.KSP().create(petsc4py.PETSc.COMM_WORLD)
@@ -1049,7 +1049,7 @@ class GWMesh(object):
         pc.setType("lu")
         if MPIsize > 1:
             pc.setFactorSolverType("mumps")              # parallel direct solve
-        ksp.setOptionsPrefix("gw_solute_")
+        ksp.setOptionsPrefix("gospl_gw_solute_")
         ksp.setFromOptions()
         return ksp
 

@@ -213,7 +213,9 @@ class nlSPL(object):
             pc = ksp.getPC()
             pc.setType(self.nlspl_pc)
             if self.nlspl_pc == "hypre":
-                opts["pc_hypre_type"] = "boomeramg"
+                # Under the PC's own prefix (nlspled[fb]_npc_): a global
+                # `pc_hypre_type` would leak into a host PETSc code (uw3).
+                opts[(pc.getOptionsPrefix() or "") + "pc_hypre_type"] = "boomeramg"
                 pc.setFromOptions()
             ksp.setTolerances(rtol=1.0e-6)
         else:
@@ -242,7 +244,7 @@ class nlSPL(object):
 
         # Define erosion limiter to prevent formation of flat
         dh = (self.hOldArray[:, None] - self.hOldArray[self.rcvIDi]).max(axis=1)
-        elimiter = np.divide(dh, dh + 1.0e-2, out=np.zeros_like(dh),
+        elimiter = np.divide(dh, dh + self.splLimiter, out=np.zeros_like(dh),
                              where=dh != 0)
 
         # Per-node erodibility multiplier from the top of the local
@@ -341,7 +343,7 @@ class nlSPL(object):
 
         # Define erosion limiter to prevent formation of flat
         dh = (self.hOldArray[:, None] - self.hOldArray[self.rcvIDi]).max(axis=1)
-        elimiter = np.divide(dh, dh + 1.0e-2, out=np.zeros_like(dh),
+        elimiter = np.divide(dh, dh + self.splLimiter, out=np.zeros_like(dh),
                              where=dh != 0)
 
         # Per-node erodibility multiplier from the top of the local
@@ -360,6 +362,10 @@ class nlSPL(object):
 
         if self._snes_nl is None:
             snes = petsc4py.PETSc.SNES().create(comm=petsc4py.PETSc.COMM_WORLD)
+            # Own prefix so this solver neither reads nor sets global options
+            # that a host PETSc code (uw3) in the same process relies on.
+            prefix = "gospl_nlspl_"
+            snes.setOptionsPrefix(prefix)
             snes.setTolerances(rtol=self.snes_rtol, atol=self.snes_atol,
                                max_it=self.snes_maxit)
             if self.verbose:
@@ -375,7 +381,7 @@ class nlSPL(object):
             pc = ksp.getPC()
             pc.setType("hypre")  # hypre or gamg
             petsc_options = petsc4py.PETSc.Options()
-            petsc_options['pc_hypre_type'] = 'boomeramg'
+            petsc_options[prefix + 'pc_hypre_type'] = 'boomeramg'
             ksp.getPC().setFromOptions()
             ksp.setTolerances(rtol=1.0e-6)
             self._snes_nl_x = self.hGlobal.duplicate()
